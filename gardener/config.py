@@ -42,6 +42,7 @@ class Settings:
     secure_cookies: bool = os.getenv("SECURE_COOKIES", "1") != "0"
     bot_token: str = os.getenv("TELEGRAM_BOT_TOKEN", "")
     bot_username: str = os.getenv("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
+    telegram_proxy_url: str | None = os.getenv("TELEGRAM_PROXY_URL", "").strip() or None
     dispatcher_chat: str = os.getenv("TELEGRAM_DISPATCHER_CHAT_ID", "")
     webapp_origin: str = location_webapp_origin()
 

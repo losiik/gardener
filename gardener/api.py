@@ -4,7 +4,6 @@ import secrets
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
-import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.staticfiles import StaticFiles
 from itsdangerous import BadSignature, URLSafeTimedSerializer
@@ -19,7 +18,7 @@ from .db import IS_SQLITE, Session, initialize, utcnow, write_session
 from .invitations import invite
 from .location_webapp import router as location_router
 from .models import Draft, House, Invitation, Outbox, Performer, Resident, Skill, Ticket, WorkType
-from .telegram import Telegram, TelegramError
+from .telegram import Telegram, TelegramError, TelegramProxyError, telegram_client
 from .tickets import OPEN, RuleError, assign_ticket, change_status, serialize_ticket
 
 COOKIE = "gardener_session"
@@ -284,8 +283,10 @@ def ticket_photo(ticket_id: int, index: int, *, report=False):
     if not settings.bot_token:
         raise HTTPException(503, "Telegram-бот не подключён.")
     try:
-        with httpx.Client(timeout=15) as client:
+        with telegram_client(timeout=15, proxy_url=settings.telegram_proxy_url) as client:
             content = Telegram(settings.bot_token, client).photo(file_id)
+    except TelegramProxyError as exc:
+        raise HTTPException(503, str(exc)) from None
     except TelegramError as exc:
         raise HTTPException(502, "Фото недоступно в Telegram.") from exc
     return Response(content, media_type="image/jpeg")

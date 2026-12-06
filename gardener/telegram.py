@@ -6,6 +6,20 @@ import httpx
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
+class TelegramProxyError(ValueError):
+    pass
+
+
+def telegram_client(*, timeout: float, proxy_url: str | None) -> httpx.Client:
+    try:
+        proxy = httpx.Proxy(proxy_url) if proxy_url else None
+        if proxy is not None and not proxy.url.host:
+            raise ValueError
+        return httpx.Client(timeout=timeout, proxy=proxy, trust_env=False)
+    except (ValueError, httpx.InvalidURL, ImportError):
+        raise TelegramProxyError("Проверьте TELEGRAM_PROXY_URL и зависимости HTTPX.") from None
+
+
 class TelegramError(Exception):
     def __init__(self, code=0, retry_after=0):
         self.code = code

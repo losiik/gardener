@@ -1,9 +1,9 @@
 import logging
 import secrets
 import threading
+from contextlib import ExitStack
 from datetime import UTC, timedelta
 
-import httpx
 from sqlalchemy import select
 
 from .classification import classify_work, local_model
@@ -12,7 +12,7 @@ from .config import settings
 from .db import Session, initialize, utcnow, write_session
 from .invitations import connect
 from .models import Draft, Outbox, Performer, PollCursor, ReportDraft, Resident, Ticket, WorkType
-from .telegram import Telegram, TelegramError
+from .telegram import Telegram, TelegramError, TelegramProxyError, telegram_client
 from .tickets import (
     MAX_REPORT_PHOTOS, OPEN, STATUSES, RuleError, change_status, create_ticket,
     queue, tell_performer, ticket_buttons, ticket_place, ticket_text,
@@ -475,7 +475,12 @@ def main():
     local_model()
     initialize()
     stopped = threading.Event()
-    with httpx.Client(timeout=35) as client, httpx.Client(timeout=12) as delivery_client:
+    with ExitStack() as stack:
+        try:
+            client = stack.enter_context(telegram_client(timeout=35, proxy_url=settings.telegram_proxy_url))
+            delivery_client = stack.enter_context(telegram_client(timeout=12, proxy_url=settings.telegram_proxy_url))
+        except TelegramProxyError as exc:
+            raise SystemExit(str(exc)) from None
         telegram = Telegram(settings.bot_token, client)
         try:
             identity = telegram.call("getMe")

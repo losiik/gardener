@@ -9,7 +9,7 @@ from itertools import count
 from pathlib import Path
 from threading import Barrier, Event
 from time import time
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 from urllib.parse import urlencode
 
 from fastapi.testclient import TestClient
@@ -24,6 +24,7 @@ os.environ.update(
     SECURE_COOKIES="0",
     TELEGRAM_BOT_TOKEN="",
     TELEGRAM_BOT_USERNAME="GardenerTestBot",
+    TELEGRAM_PROXY_URL="",
     TELEGRAM_DISPATCHER_CHAT_ID="-100100",
     TELEGRAM_WEBAPP_URL="",
 )
@@ -35,6 +36,7 @@ from gardener.config import settings
 from gardener.db import Session, engine, initialize, write_session
 from gardener.migrations import DEFAULT_WORK_TYPES
 from gardener.models import Draft, House, Outbox, Performer, ReportDraft, Resident, Ticket, WorkType
+from gardener.telegram import telegram_client
 from gardener.tickets import create_ticket
 
 
@@ -319,10 +321,13 @@ class Workflow(unittest.TestCase):
             self.assertEqual([photo.payload["photo"] for photo in photos], [f"report-{i}" for i in range(5)])
             self.assertTrue(all(photo.payload["chat_id"] == author for photo in photos))
 
-        with patch("gardener.api.settings", replace(settings, bot_token="test-token")), \
+        proxy = "http://proxy-test.invalid:3128"
+        with patch("gardener.api.settings", replace(settings, bot_token="test-token", telegram_proxy_url=proxy)), \
+             patch("gardener.api.telegram_client", wraps=telegram_client) as client_factory, \
              patch("gardener.api.Telegram.photo", side_effect=lambda photo_id: photo_id.encode()):
             self.assertEqual(self.client.get("/api" + ticket_path + "/report-photos/0").content, b"report-0")
             self.assertEqual(self.client.get("/api" + ticket_path + "/photos/0").content, b"original-photo")
+        self.assertEqual(client_factory.call_args_list, [call(timeout=15, proxy_url=proxy)] * 2)
         self.request("GET", ticket_path + "/report-photos/5", status=404)
 
         self.press(worker, f"job:{other_id}:done")
