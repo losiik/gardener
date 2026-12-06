@@ -22,18 +22,20 @@ PostgreSQL работает отдельно и хранит данные в т�
 В PowerShell можно запустить проект напрямую через Compose.
 
 ```powershell
-docker compose build api
-docker compose up -d --no-build --wait api bot
+sudo docker compose build api
+sudo docker compose up -d --no-build --wait api bot
 ```
 
 При переносе SQLite сразу после сборки, перед запуском API и бота, выполните эти две команды.
 
 ```powershell
-docker compose up -d --wait db
-docker compose --profile tools run --rm --no-deps sqlite-import
+sudo docker compose up -d --wait db
+sudo docker compose --profile tools run --rm --no-deps sqlite-import
 ```
 
-Для перезапуска используйте `docker compose restart api bot`. Для пересборки сначала выполните `docker compose build api`, затем `docker compose up -d --no-deps --no-build --force-recreate --wait api bot`.
+Для перезапуска используйте `sudo docker compose restart api bot`. Для пересборки сначала выполните `sudo docker compose build api`, затем `sudo docker compose up -d --no-deps --no-build --force-recreate --wait api bot`.
+
+Если Docker доступен без `sudo`, например в Docker Desktop, используйте `make up COMPOSE="docker compose"` или уберите `sudo` из команд при ручном запуске.
 
 ## Демо на Windows
 

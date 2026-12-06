@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := up
-COMPOSE ?= docker compose
+COMPOSE ?= sudo docker compose
 APP_SERVICES := api bot
 
 .PHONY: up start restart rebuild stop logs ps import-sqlite
