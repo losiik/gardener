@@ -1,0 +1,72 @@
+name: gardener
+
+x-postgres-environment: &postgres-environment
+  POSTGRES_DB: gardener
+  POSTGRES_USER: gardener
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Укажите POSTGRES_PASSWORD в .env}
+
+x-app: &app
+  image: "${GARDENER_IMAGE:-gardener-app:local}"
+  pull_policy: never
+  environment:
+    <<: *postgres-environment
+    GARDENER_POSTGRES_HOST: db
+    ADMIN_LOGIN: "${ADMIN_LOGIN:-admin}"
+    ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+    SESSION_SECRET: "${SESSION_SECRET:-}"
+    SECURE_COOKIES: "${SECURE_COOKIES:-0}"
+    TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+    TELEGRAM_BOT_USERNAME: "${TELEGRAM_BOT_USERNAME:-}"
+    TELEGRAM_WEBAPP_URL: "${TELEGRAM_WEBAPP_URL:-}"
+    TELEGRAM_DISPATCHER_CHAT_ID: "${TELEGRAM_DISPATCHER_CHAT_ID:-}"
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: *postgres-environment
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *app
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${GARDENER_BIND_ADDRESS:-127.0.0.1}:${GARDENER_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  bot:
+    <<: *app
+    command: ["python", "-m", "gardener.bot"]
+    restart: unless-stopped
+    stop_signal: SIGINT
+    stop_grace_period: 40s
+
+  sqlite-import:
+    <<: *app
+    profiles: ["tools"]
+    command: ["python", "-m", "gardener.sqlite_import", "/import/gardener.db"]
+    volumes:
+      - type: bind
+        source: ${GARDENER_SQLITE_PATH:-./gardener.db}
+        target: /import/gardener.db
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  postgres_data:

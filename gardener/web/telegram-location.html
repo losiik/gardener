@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Геолокация заявки</title>
+    <style>
+      body { margin: 0; padding: 24px; font: 16px/1.5 system-ui, sans-serif;
+             color: var(--tg-theme-text-color, #202e27); background: var(--tg-theme-bg-color, #f6f8f4); }
+      main { max-width: 420px; margin: 0 auto; }
+      h1 { margin: 0 0 8px; font-size: 22px; }
+      p { margin: 0 0 16px; }
+      button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; font: inherit;
+               color: var(--tg-theme-button-text-color, white); background: var(--tg-theme-button-color, #245a43); }
+    </style>
+    <script defer src="https://telegram.org/js/telegram-web-app.js?65"></script>
+    <script defer src="/telegram/location.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Геолокация заявки</h1>
+      <p id="status" role="status">Запрашиваем текущую геопозицию…</p>
+      <button id="retry" type="button" hidden>Повторить попытку</button>
+    </main>
+  </body>
+</html>
